@@ -1,0 +1,126 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Arrivage & Stock — ParfumFlow{% endblock %}
+
+{% block body %}
+    <div class="grid-2">
+        <div class="card" style="margin-bottom:0;">
+            <h2>Ajouter un nouveau parfum</h2>
+            <p class="text-muted" style="margin-bottom:14px;">
+                S'il existe déjà dans ta base, le stock sera automatiquement ajouté dessus.
+            </p>
+            <form method="post" action="{{ path('app_arrivage_nouveau') }}">
+                <div style="margin-bottom:12px;">
+                    <label>Nom du parfum</label>
+                    <input type="text" name="nom" placeholder="Ex: Lattafa Yara, Savane..." required>
+                </div>
+                <div class="form-row">
+                    <div>
+                        <label>Stock vendable</label>
+                        <input type="number" name="stock" value="4" min="0" required>
+                    </div>
+                    <div>
+                        <label>Testeur(s)</label>
+                        <input type="number" name="testeurs" value="1" min="0" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn-green" style="width:100%;">Enregistrer le parfum</button>
+            </form>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+            <h2>Noter une commande (dépense)</h2>
+            <p class="text-muted" style="margin-bottom:14px;">
+                Pour que ton bénéfice net soit toujours exact quand tu rachètes un lot.
+            </p>
+            <form method="post" action="{{ path('app_arrivage_depense') }}">
+                <div style="margin-bottom:12px;">
+                    <label>Description</label>
+                    <input type="text" name="libelle" placeholder="Ex: 2e lot 100 parfums + port" required>
+                </div>
+                <div style="margin-bottom:14px;">
+                    <label>Montant payé (€)</label>
+                    <input type="number" name="montant" step="0.5" min="1" placeholder="Ex: 325" required>
+                </div>
+                <button type="submit" style="width:100%;">Ajouter la dépense</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <h2 style="margin:0;">Gérer le stock (Ajouter / Retirer)</h2>
+            <form method="post" action="{{ path('app_arrivage_init') }}">
+                <button type="submit" class="btn-ghost" style="font-size:0.82rem; padding:7px 12px;">
+                    + Charger mon 1er lot (10 parfums)
+                </button>
+            </form>
+        </div>
+
+        <table class="responsive-table">
+            <thead>
+                <tr>
+                    <th>Parfum</th>
+                    <th>Stock actuel</th>
+                    <th>Testeurs</th>
+                    <th>Modifier le stock</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in parfums %}
+                    <tr>
+                        <td data-label="Parfum"><strong>{{ p.nom }}</strong></td>
+                        <td data-label="Stock">
+                            {% if p.stock == 0 %}
+                                <span class="badge badge-out">0 (Rupture)</span>
+                            {% else %}
+                                <span class="badge badge-ok">{{ p.stock }}</span>
+                            {% endif %}
+                        </td>
+                        <td data-label="Testeurs" class="text-muted">{{ p.testeurs }}</td>
+                        <td data-label="Modifier le stock" class="cell-actions">
+                            <form method="post" action="{{ path('app_arrivage_stock', {id: p.id}) }}" class="stock-form">
+                                <input type="number" name="ajout" value="1" min="1" class="stock-input">
+                                <button type="submit" name="action" value="add" class="btn-green" style="padding:7px 10px;">+ Ajouter</button>
+                                <button type="submit" name="action" value="sub" class="btn-danger-sm" style="padding:7px 10px;">− Retirer</button>
+                            </form>
+                        </td>
+                        <td class="cell-delete" style="text-align:right;">
+                            <form method="post" action="{{ path('app_parfum_supprimer', {id: p.id}) }}" onsubmit="return confirm('Supprimer définitivement {{ p.nom }} ?');">
+                                <button type="submit" class="btn-danger-sm">Supprimer</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5" class="text-muted">Aucun parfum enregistré. Clique sur « Charger mon 1er lot » ou ajoute-en un au-dessus.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Historique de mes achats / investissements</h2>
+        <div class="table-wrap">
+            <table class="responsive-table">
+                <thead><tr><th>Date</th><th>Description</th><th>Montant</th><th></th></tr></thead>
+                <tbody>
+                    {% for d in depenses %}
+                        <tr>
+                            <td data-label="Date" class="text-muted">{{ d.dateDepense|date('d/m/Y') }}</td>
+                            <td data-label="Description">{{ d.libelle }}</td>
+                            <td data-label="Montant" class="text-red"><strong>-{{ d.montant|number_format(2, ',', ' ') }} €</strong></td>
+                            <td class="cell-delete" style="text-align:right;">
+                                <form method="post" action="{{ path('app_depense_supprimer', {id: d.id}) }}" onsubmit="return confirm('Supprimer cette dépense ?');">
+                                    <button type="submit" class="btn-danger-sm">Supprimer</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="4" class="text-muted">Aucune dépense enregistrée.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

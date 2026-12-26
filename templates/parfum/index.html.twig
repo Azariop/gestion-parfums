@@ -1,0 +1,201 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Ventes & Stock — ParfumFlow{% endblock %}
+
+{% block body %}
+    {% if parfums is empty %}
+        <div class="card" style="text-align:center; padding: 32px;">
+            <h2>Ton stock est vide pour l'instant</h2>
+            <p class="text-muted" style="margin-bottom: 18px;">
+                Charge ton 1er lot (tes 10 parfums × 4 vendables + 1 testeur + 175 €) en un clic, ou ajoute tes parfums à la main sur la page Arrivage.
+            </p>
+            <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+                <form method="post" action="{{ path('app_arrivage_init') }}">
+                    <button type="submit" class="btn-green">Charger mon 1er lot (10 parfums)</button>
+                </form>
+                <a href="{{ path('app_arrivage') }}" class="btn btn-ghost">Aller sur Arrivage</a>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="grid-4">
+        <div class="card" style="margin-bottom:0;">
+            <div class="kpi-label">CA encaissé</div>
+            <div class="kpi-value">{{ caTotal|number_format(2, ',', ' ') }} €</div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+            <div class="kpi-label">Total investi</div>
+            <div class="kpi-value text-muted" style="font-size:1.5rem; color:var(--text);">{{ totalInvesti|number_format(2, ',', ' ') }} €</div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+            <div class="kpi-label">Bénéfice net</div>
+            <div class="kpi-value {{ benefice >= 0 ? 'text-green' : 'text-red' }}">
+                {{ benefice >= 0 ? '+' : '' }}{{ benefice|number_format(2, ',', ' ') }} €
+            </div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+            <div class="kpi-label">Flacons vendables</div>
+            <div class="kpi-value">{{ stockTotal }}</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="kpi-label">Objectif réassort 100 parfums ({{ objectif100 }} €)</span>
+            <strong>{{ caTotal|number_format(0, ',', ' ') }} € / {{ objectif100 }} € ({{ progression100 }} %)</strong>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" style="width: {{ progression100 }}%;"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Enregistrer une vente</h2>
+        <div class="presets">
+            <button type="button" class="preset-btn" onclick="setPack(1, 12, 'Client')">1 flacon — 12 €</button>
+            <button type="button" class="preset-btn" onclick="setPack(1, 10, 'Collègue')">Collègue — 10 €</button>
+            <button type="button" class="preset-btn" onclick="setPack(2, 20, '')">Pack 2 — 20 €</button>
+            <button type="button" class="preset-btn" onclick="setPack(3, 25, '')">Pack 3 — 25 €</button>
+        </div>
+
+        <form method="post" action="{{ path('app_vendre') }}">
+            <div style="margin-bottom: 14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <label style="margin:0;">Parfum(s) vendu(s)</label>
+                    <button type="button" class="btn-ghost" style="padding:4px 10px; font-size:0.8rem;" onclick="ajouterLigneParfum()">
+                        + Ajouter un parfum
+                    </button>
+                </div>
+                <div id="parfums-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+
+            <div class="form-row">
+                <div>
+                    <label>Acheteur</label>
+                    <input type="text" id="input-acheteur" name="acheteur" placeholder="Ex: Lucas, Collègue..." required>
+                </div>
+                <div>
+                    <label>Prix total encaissé (€)</label>
+                    <input type="number" id="input-prix" name="prix" value="12" step="0.5" min="0" required>
+                </div>
+            </div>
+            <button type="submit" class="btn-green">Valider la vente</button>
+        </form>
+    </div>
+
+    <template id="parfum-row-template">
+        <div class="parfum-row" style="display:flex; gap:8px; align-items:center;">
+            <select name="parfum_ids[]" required>
+                {% for p in parfums %}
+                    <option value="{{ p.id }}" {% if p.stock == 0 %}disabled{% endif %}>
+                        {{ p.nom }} — {{ p.stock > 0 ? 'reste ' ~ p.stock : 'RUPTURE (0)' }}
+                    </option>
+                {% else %}
+                    <option value="">Aucun parfum (va sur Arrivage)</option>
+                {% endfor %}
+            </select>
+            <button type="button" class="btn-danger-sm" onclick="retirerLigneParfum(this)" title="Retirer">×</button>
+        </div>
+    </template>
+
+    <div class="grid-2">
+        <div class="card" style="margin-bottom:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h2 style="margin:0;">Stock actuel</h2>
+                <a href="{{ path('app_arrivage') }}" class="text-muted" style="text-decoration:none;">+ Réapprovisionner</a>
+            </div>
+            <table>
+                <thead><tr><th>Parfum</th><th>Stock</th><th>Testeur</th></tr></thead>
+                <tbody>
+                    {% for p in parfums %}
+                        <tr>
+                            <td><strong>{{ p.nom }}</strong></td>
+                            <td>
+                                {% if p.stock == 0 %}
+                                    <span class="badge badge-out">Rupture (0)</span>
+                                {% elseif p.stock == 1 %}
+                                    <span class="badge badge-low">Dernier (1)</span>
+                                {% else %}
+                                    <span class="badge badge-ok">{{ p.stock }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-muted">{{ p.testeurs }}</td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="3" class="text-muted">Aucun parfum.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+            <h2>Top des ventes (quoi racheter)</h2>
+            <table>
+                <thead><tr><th>Parfum</th><th>Flacons vendus</th></tr></thead>
+                <tbody>
+                    {% for nom, total in topVentes %}
+                        <tr>
+                            <td><strong>{{ nom }}</strong></td>
+                            <td><span class="badge badge-ok">{{ total }} vendu(s)</span></td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="2" class="text-muted">Le classement apparaîtra dès ta 1re vente.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Historique des ventes</h2>
+        <table>
+            <thead><tr><th>Date</th><th>Parfum</th><th>Acheteur</th><th>Qté</th><th>Prix</th><th></th></tr></thead>
+            <tbody>
+                {% for v in ventes %}
+                    <tr>
+                        <td class="text-muted">{{ v.dateVente|date('d/m H:i') }}</td>
+                        <td><strong>{{ v.parfum.nom }}</strong></td>
+                        <td>{{ v.acheteur }}</td>
+                        <td>{{ v.quantite }}</td>
+                        <td class="text-green"><strong>{{ v.prix|number_format(2, ',', ' ') }} €</strong></td>
+                        <td style="text-align:right;">
+                            <form method="post" action="{{ path('app_vente_supprimer', {id: v.id}) }}" onsubmit="return confirm('Annuler cette vente et remettre le stock ?');">
+                                <button type="submit" class="btn-danger-sm">Annuler</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="6" class="text-muted">Aucune vente enregistrée pour l'instant.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const container = document.getElementById('parfums-container');
+        const template = document.getElementById('parfum-row-template');
+
+        function ajouterLigneParfum() {
+            container.appendChild(template.content.cloneNode(true));
+        }
+
+        function retirerLigneParfum(btn) {
+            if (container.children.length > 1) {
+                btn.closest('.parfum-row').remove();
+            }
+        }
+
+        function setPack(nbParfums, prix, acheteur) {
+            container.innerHTML = '';
+            for (let i = 0; i < nbParfums; i++) {
+                ajouterLigneParfum();
+            }
+            document.getElementById('input-prix').value = prix;
+            if (acheteur) {
+                document.getElementById('input-acheteur').value = acheteur;
+            }
+        }
+
+        ajouterLigneParfum();
+    </script>
+{% endblock %}
